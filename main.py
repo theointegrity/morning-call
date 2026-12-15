@@ -32,6 +32,10 @@ BRASILIA_TZ = ZoneInfo("America/Sao_Paulo")
 # Horario minimo (Brasilia) para coletar as noticias e enviar o e-mail.
 SEND_NOT_BEFORE = (7, 0)
 
+# Horario maximo (Brasilia): execucoes que chegarem depois disso (o cron do
+# GitHub atrasa horas) encerram sem enviar, para o e-mail nunca sair a tarde.
+SEND_NOT_AFTER = (10, 0)
+
 # Guarda a data (AAAA-MM-DD) do ultimo envio para a lista real. Como o runner
 # do GitHub e descartado a cada execucao, o arquivo e commitado no repositorio.
 SENT_MARKER_PATH = "state/ultimo_envio.txt"
@@ -160,6 +164,14 @@ def main():
     sync_with_remote()
     if already_sent_today():
         log("o morning call de hoje ja foi enviado por outra execucao; nada a fazer.")
+        return
+
+    now = datetime.now(BRASILIA_TZ)
+    if now.weekday() >= 5:
+        log("fim de semana; nada a fazer.")
+        return
+    if (now.hour, now.minute) >= SEND_NOT_AFTER:
+        log(f"passou das {SEND_NOT_AFTER[0]:02d}:{SEND_NOT_AFTER[1]:02d}; envio de hoje cancelado para nao chegar atrasado.")
         return
 
     wait_until_send_time()
